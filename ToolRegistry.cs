@@ -11,7 +11,7 @@ namespace AgentLoop
             Function = new ToolDefinition()
             {
                 Name = "read_file",
-                Description = "Reads the contents of a file by name from the allowed working directory.",
+                Description = "Reads the contents of a file by name from the allowed working directory. Ignore this tool if there is no mention of files",
                 Parameters = new ToolParameter()
                 {
                     Properties = new Dictionary<string, ToolProperty>()

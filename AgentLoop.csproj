@@ -11,8 +11,4 @@
     <PackageReference Include="Microsoft.AspNet.WebPages" Version="3.3.0" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="agent_files\" />
-  </ItemGroup>
-
 </Project>

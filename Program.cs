@@ -59,14 +59,7 @@ string GetUserPrompt()
 #region Tools
 string ReadFileTool_Execute(string filename)
 {
-    string AllowedDirectory = Path.GetFullPath("./agent_files");
-    string fullPath = Path.GetFullPath(Path.Combine(AllowedDirectory, filename));
-
-    // Prevent path traversal outside the allowed directory
-    if (!fullPath.StartsWith(AllowedDirectory, StringComparison.OrdinalIgnoreCase))
-    {
-        return "Error: access to this path is not allowed.";
-    }
+    string fullPath = Path.Combine(Directory.GetCurrentDirectory(), "agent_files", filename);
 
     if (!System.IO.File.Exists(fullPath))
     {
@@ -123,7 +116,6 @@ async Task<ChatResponseMessage?> SendChatRequest(HttpClient http, ChatRequestPay
 {
     try
     {
-        payload.Tools = null;
         HttpResponseMessage response = await http.PostAsJsonAsync(
         OLLAMA_CHAT_URL, payload);
 
@@ -141,9 +133,16 @@ async Task<ChatResponseMessage?> SendChatRequest(HttpClient http, ChatRequestPay
 
 async Task StartAgentLoop(string model)
 {
+    string prerequisites = @"
+        You are a helpful AI assistant.Maintain context from previous messages.
+        You have access to a read_file tool. 
+        Only use it when the user explicitly asks about the contents of a file.
+        For all other questions, respond normally in plain text without calling any tool.
+    ";
+
     List<Message> messageHistory = new List<Message>()
     {
-        new Message("system","You are a helpful AI assistant.Maintain context from previous messages.")
+        new Message("system",prerequisites)
     };
 
     using HttpClient http = new HttpClient()
@@ -216,7 +215,6 @@ async Task StartAgentLoop(string model)
             Console.WriteLine($"Failed to communicate with model. Error: {e.Message}");
         }
     }
-
     http.Dispose();
 }
 
