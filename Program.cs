@@ -186,6 +186,10 @@ async Task StartAgentLoop(string model)
                     {
                         string result = ExecuteTool(call);
                         messageHistory.Add(new Message("tool", result));
+
+                        payload.Messages = messageHistory;
+
+                        responseMessage = await SendChatRequest(http, payload);
                     }
 
                     payload.Messages = messageHistory;
