@@ -56,27 +56,6 @@ string GetUserPrompt()
 }
 #endregion
 
-#region Tools
-string ReadFileTool_Execute(string filename)
-{
-    string fullPath = Path.Combine(Directory.GetCurrentDirectory(), "agent_files", filename);
-
-    if (!System.IO.File.Exists(fullPath))
-    {
-        return $"Error: file '{filename}' not found.";
-    }
-
-    try
-    {
-        return System.IO.File.ReadAllText(fullPath);
-    }
-    catch (Exception ex)
-    {
-        return $"Error reading file: {ex.Message}";
-    }
-}
-#endregion
-
 async Task GenerateBasicQaResponse(string selectedModel)
 {
     string prompt = GetUserPrompt();
@@ -97,15 +76,51 @@ async Task GenerateBasicQaResponse(string selectedModel)
     Console.WriteLine($"Answer: {result?.Response}");
 }
 
-string ExecuteTool(ToolCall call)
+static string GetStringArg(Dictionary<string, object> args, string key)
+{
+    if (!args.TryGetValue(key, out var val) || val is null) return "";
+
+    if (val is JsonElement je)
+        return je.ValueKind == JsonValueKind.String ? je.GetString() ?? "" : je.ToString();
+
+    return val.ToString() ?? "";
+}
+
+static bool GetBoolArg(Dictionary<string, object> args, string key, bool defaultValue)
+{
+    if (!args.TryGetValue(key, out var val) || val is null) return defaultValue;
+
+    if (val is JsonElement je)
+    {
+        return je.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.String => bool.TryParse(je.GetString(), out var b) && b,
+            _ => defaultValue
+        };
+    }
+
+    return defaultValue;
+}
+
+async Task<string> ExecuteToolAsync(ToolCall call)
 {
     switch (call.Function.Name)
     {
         case "read_file":
-            string filename = call.Function.Arguments.TryGetValue("filename", out var val)
-                ? val?.ToString() ?? ""
-                : "";
-            return ReadFileTool_Execute(filename);
+            {
+                string filename = GetStringArg(call.Function.Arguments, "filename");
+                return await ToolExecutor.ReadFileTool_Execute(filename);
+            }
+
+        case "write_file":
+            {
+                string filename = GetStringArg(call.Function.Arguments, "filename");
+                string content = GetStringArg(call.Function.Arguments, "content");
+                bool append = GetBoolArg(call.Function.Arguments, "append", defaultValue: false);
+                return await ToolExecutor.WriteFileTool_Execute(filename, content, append);
+            }
 
         default:
             return $"Error: unknown tool '{call.Function.Name}'";
@@ -135,7 +150,7 @@ async Task StartAgentLoop(string model)
 {
     string prerequisites = @"
         You are a helpful AI assistant.Maintain context from previous messages.
-        You have access to a read_file tool. 
+        You have access to a read_file tool and a write file_tool. 
         Only use it when the user explicitly asks about the contents of a file.
         For all other questions, respond normally in plain text without calling any tool.
     ";
@@ -164,7 +179,7 @@ async Task StartAgentLoop(string model)
         try
         {
             //Prepare the payload
-            List<Tool> tools = new List<Tool>() { ToolRegistry.ReadFileTool };
+            List<Tool> tools = new List<Tool>() { ToolRegistry.ReadFileTool, ToolRegistry.WriteFileTool};
 
             ChatRequestPayload payload = new ChatRequestPayload(model, messageHistory, false, tools);
 
@@ -184,7 +199,7 @@ async Task StartAgentLoop(string model)
 
                     foreach (ToolCall call in responseMessage.ToolCalls)
                     {
-                        string result = ExecuteTool(call);
+                        string result = await ExecuteToolAsync(call);
                         messageHistory.Add(new Message("tool", result));
 
                         payload.Messages = messageHistory;
