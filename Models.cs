@@ -55,6 +55,9 @@ namespace AgentLoop
         [JsonPropertyName("stream")]
         public bool Stream { get; set; } = false;
 
+        [JsonPropertyName("done")]
+        public bool Done { get; set; } = false;
+
         [JsonPropertyName("tools")]
         public List<Tool>? Tools { get; set; }
     }
